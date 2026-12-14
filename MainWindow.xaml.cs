@@ -80,6 +80,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        FitToScreen();
+        SideVersion.Text = "v" + (System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "");
         ThemeManager.Apply(_settings.LightTheme);
         UpdateThemeButton();
         ShowPage("PageDash");
@@ -119,15 +121,8 @@ public partial class MainWindow : Window
         };
         _timer.Start();
 
-        StateChanged += (_, _) =>
-        {
-            // Maximizada, a janela ocupa exatamente a área de trabalho do monitor (WM_GETMINMAXINFO em WindowHook):
-            // não precisa de margem e a borda de 1 px some.
-            bool max = WindowState == WindowState.Maximized;
-            Root.Margin = new Thickness(0);
-            Root.BorderThickness = max ? new Thickness(0) : new Thickness(1);
-            BtnMax.Content = max ? "" : "";
-        };
+        StateChanged += (_, _) => UpdateWindowStateVisuals();
+        UpdateWindowStateVisuals(); // a janela pode abrir já maximizada (FitToScreen)
         Closed += (_, _) =>
         {
             _timer.Stop(); _overlayTimer?.Stop();
@@ -1306,6 +1301,32 @@ public partial class MainWindow : Window
         System.Windows.Interop.HwndSource.FromHwnd(hwnd)?.AddHook(WindowHook);
         // Ctrl + Shift + O, sem repetição ao segurar
         RegisterHotKey(hwnd, HotkeyId, 0x0002 | 0x0004 | 0x4000, 0x4F);
+    }
+
+    /// <summary>Maximizada, a janela ocupa exatamente a área de trabalho do monitor (WM_GETMINMAXINFO em WindowHook):
+    /// sem margem e sem a borda de 1 px; o botão mostra "restaurar".</summary>
+    private void UpdateWindowStateVisuals()
+    {
+        bool max = WindowState == WindowState.Maximized;
+        Root.Margin = new Thickness(0);
+        Root.BorderThickness = max ? new Thickness(0) : new Thickness(1);
+        BtnMax.Content = max ? "\uE923" : "\uE922";
+        BtnMax.ToolTip = max ? "Restaurar" : "Maximizar";
+    }
+
+    /// <summary>
+    /// Abre num tamanho que cabe na tela. O tamanho padrão (1320×840) era maior que telas de notebook (1366×768, ainda
+    /// menos com escala de 125%): a janela abria com a barra de título para fora da tela. Em telas pequenas abre maximizada.
+    /// </summary>
+    private void FitToScreen()
+    {
+        var wa = SystemParameters.WorkArea; // área livre do monitor principal, já na escala do WPF
+        if (wa.Width <= 0 || wa.Height <= 0) return;
+        MinWidth = Math.Min(MinWidth, wa.Width);
+        MinHeight = Math.Min(MinHeight, wa.Height);
+        Width = Math.Max(MinWidth, Math.Min(Width, wa.Width - 24));
+        Height = Math.Max(MinHeight, Math.Min(Height, wa.Height - 24));
+        if (wa.Width < 1280 || wa.Height < 720) WindowState = WindowState.Maximized;
     }
 
     // ---- Janela sem borda nativa: maximizar dentro da área de trabalho do monitor atual ----

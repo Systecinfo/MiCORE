@@ -6,7 +6,7 @@
      Slug desta configuração no SignPath: variável SIGNPATH_ARTIFACT_CONFIG_EXE. O Setup tem a sua: artifact-configuration-setup.xml. -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <zip-file>
-    <pe-file path="MiCORE.exe" product-name="MiCORE" product-version="0.17.2.0">
+    <pe-file path="MiCORE.exe" product-name="MiCORE" product-version="0.17.3.0">
       <authenticode-sign/>
     </pe-file>
   </zip-file>

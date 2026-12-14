@@ -1,3 +1,14 @@
+## Novidades da v0.17.3
+
+**Correção · telas pequenas (notebooks 1366×768)**
+- A janela abria com 1320×840, maior que a tela: a barra de título ficava para fora e não dava para mover nem maximizar.
+  Agora ela abre no tamanho que cabe na área livre da tela, e já maximizada em telas pequenas ou com escala alta
+  (ex.: 1366×768 em 125%).
+- Tamanho mínimo menor (860×540), para caber em notebooks.
+- A versão no canto do menu agora mostra a versão real do programa (antes mostrava sempre "v0.16").
+
+---
+
 ## Novidades da v0.17.2
 
 **Correção · barra de título cobrindo o app**
