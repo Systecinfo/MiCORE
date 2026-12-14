@@ -27,6 +27,8 @@ public sealed class CleanItem : INotifyPropertyChanged
     internal List<Cleaner.RegRule> Registry { get; } = new();
     internal List<Cleaner.ExcludeRule> Excludes { get; } = new();
     internal bool RecycleBin { get; init; }
+    /// <summary>Campo Section do Winapp2 (ex.: "Brave Web Browser"), usado para juntar as regras de cada navegador.</summary>
+    internal string Source { get; init; } = "";
 
     private bool _selected;
     private long _bytes;
@@ -92,8 +94,15 @@ public static class Cleaner
         try
         {
             var w = Winapp2Items();
+            // Navegadores têm dezenas de regras cada: viram 5 itens por navegador (cache, histórico, cookies, senhas, outros).
+            w = w.Where(i => i.Group != "Navegadores").Concat(MergeBrowsers(w.Where(i => i.Group == "Navegadores"))).ToList();
             foreach (var g in w.GroupBy(i => i.Group).OrderBy(g => GroupOrder(g.Key)).ThenBy(g => g.Key))
-                groups.Add(new CleanGroup { Name = g.Key, Items = g.OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), Description = GroupDescription(g.Key) });
+                groups.Add(new CleanGroup
+                {
+                    Name = g.Key, Description = GroupDescription(g.Key),
+                    // Navegadores já vêm na ordem certa (por navegador: cache, histórico, cookies, senhas, outros)
+                    Items = g.Key == "Navegadores" ? g.ToList() : g.OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
+                });
         }
         catch { /* sem Winapp2: ficam só as categorias próprias */ }
         foreach (var i in groups.SelectMany(g => g.Items)) i.Selected = i.Recommended;
@@ -180,6 +189,68 @@ public static class Cleaner
         return list;
     }
 
+    // ---------------- Navegadores: juntar as regras em poucos itens ----------------
+
+    private static readonly (string Name, string Desc, bool Rec, Regex Match)[] BrowserKinds =
+    {
+        ("Senhas e formulários", "Senhas salvas, preenchimento automático e dados de formulários. Você precisará digitar tudo de novo.", false,
+            new Regex(@"password|autofill|form|credential|login|payment|card", RegexOptions.IgnoreCase)),
+        ("Cookies e sessões", "Cookies, sessões e armazenamento dos sites. Sai das contas logadas nos sites.", false,
+            new Regex(@"cookie|session|storage|indexeddb|quota|service worker|web data", RegexOptions.IgnoreCase)),
+        ("Histórico e downloads", "Histórico de navegação, lista de downloads e locais recentes.", false,
+            new Regex(@"history|download|visited|recent|top sites|search", RegexOptions.IgnoreCase)),
+        ("Cache e temporários", "Arquivos guardados das páginas, logs, relatórios de erro e telemetria. Seguro: o navegador baixa de novo.", true,
+            new Regex(@"cache|temp|log|crash|dump|telemetry|metric|report|thumbnail|favicon|gpu|shader|code", RegexOptions.IgnoreCase)),
+    };
+
+    private static string BrowserName(CleanItem i)
+    {
+        string s = i.Source.Trim();
+        foreach (var suffix in new[] { " Web Browser", " Browser", " Email Client", " Mail" })
+            if (s.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) { s = s[..^suffix.Length]; break; }
+        if (s.Length > 0 && !s.StartsWith('.')) return s.TrimStart('.');
+        var known = BrowserProcesses.FirstOrDefault(b => i.Name.Contains(b.Key, StringComparison.OrdinalIgnoreCase)).Key;
+        return known ?? i.Name.Split(' ')[0];
+    }
+
+    /// <summary>Junta as regras do Winapp2 de cada navegador em até 5 itens, por tipo de dado.</summary>
+    private static IEnumerable<CleanItem> MergeBrowsers(IEnumerable<CleanItem> items)
+    {
+        foreach (var browser in items.GroupBy(BrowserName).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var buckets = new Dictionary<string, List<CleanItem>>();
+            foreach (var i in browser)
+            {
+                string kind = BrowserKinds.FirstOrDefault(k => k.Match.IsMatch(i.Name)).Name ?? "Outros dados";
+                if (!buckets.TryGetValue(kind, out var list)) buckets[kind] = list = new();
+                list.Add(i);
+            }
+            foreach (var (kindName, desc, rec, _) in BrowserKinds.Reverse().Append(("Outros dados",
+                         "Preferências, abas fixadas, extensões, dados de sincronização e outros. Pode mudar configurações do navegador.", false, null!)))
+            {
+                if (!buckets.TryGetValue(kindName, out var parts)) continue;
+                var warnings = parts.Select(p => p.Warning).Where(w => w != null).Distinct().ToList();
+                var merged = new CleanItem
+                {
+                    Group = "Navegadores",
+                    Name = $"{browser.Key} · {kindName}",
+                    Description = desc + $" ({parts.Count} regra{(parts.Count > 1 ? "s" : "")} do Winapp2)",
+                    Warning = warnings.Count > 0 ? string.Join(" ", warnings) : null,
+                    Recommended = rec && warnings.Count == 0,
+                    Processes = parts.SelectMany(p => p.Processes).Distinct().ToArray(),
+                    Source = browser.Key,
+                };
+                foreach (var p in parts)
+                {
+                    merged.Files.AddRange(p.Files);
+                    merged.Registry.AddRange(p.Registry);
+                    merged.Excludes.AddRange(p.Excludes);
+                }
+                yield return merged;
+            }
+        }
+    }
+
     private static int GroupOrder(string g) => g switch
     {
         "Navegadores" => 0, "Internet" => 1, "Programas" => 2, "Multimídia" => 3, "Utilitários" => 4, "Jogos" => 5, "Windows · outros" => 6, _ => 7
@@ -187,7 +258,7 @@ public static class Cleaner
 
     private static string GroupDescription(string g) => g switch
     {
-        "Navegadores" => "Cache, histórico e rastros dos navegadores. Feche o navegador antes. Senhas, cookies e sessões começam desmarcados.",
+        "Navegadores" => "Cada navegador em 5 itens. Só o cache vem marcado; histórico, cookies (sai das contas) e senhas ficam a seu critério. Feche o navegador antes.",
         "Windows · outros" => "Rastros e listas de itens recentes do Windows.",
         _ => "Caches e rastros dos programas instalados neste PC."
     };
@@ -258,7 +329,7 @@ public static class Cleaner
         string? warning = Get("Warning") is { Length: > 0 } w ? w : null;
         var item = new CleanItem
         {
-            Group = group, Name = name, Warning = warning,
+            Group = group, Name = name, Warning = warning, Source = Get("Section"),
             Description = Get("Section") is { Length: > 0 } sec && group != sec && !sec.StartsWith('.') ? sec : "",
             Recommended = warning == null && group != "Navegadores" ? Safe.IsMatch(name) && !Sensitive.IsMatch(name)
                         : warning == null && Regex.IsMatch(name, @"\bcaches?\b", RegexOptions.IgnoreCase) && !Sensitive.IsMatch(name),

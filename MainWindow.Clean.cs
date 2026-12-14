@@ -33,6 +33,16 @@ public partial class MainWindow
         foreach (var i in _cleanGroups.SelectMany(g => g.Items)) i.Selected = i.Recommended;
     }
 
+    /// <summary>MARCAR TODOS de um grupo: marca tudo; se já estava tudo marcado, desmarca.</summary>
+    private void CleanGroupAll_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cleanBusy || (sender as FrameworkElement)?.Tag is not CleanGroup g) return;
+        bool all = g.Items.All(i => i.Selected);
+        foreach (var i in g.Items) i.Selected = !all;
+        if (!all && g.Items.Any(i => i.Warning != null || !i.Recommended))
+            CleanStatus.Text = $"Todos os itens de {g.Name} marcados, inclusive os que apagam senhas, cookies ou histórico. Confira antes de LIMPAR.";
+    }
+
     private void BtnCleanNone_Click(object sender, RoutedEventArgs e)
     {
         if (_cleanGroups == null || _cleanBusy) return;

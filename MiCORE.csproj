@@ -10,7 +10,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AssemblyName>MiCORE</AssemblyName>
     <Product>MiCORE</Product>
-    <Version>0.17.1</Version>
+    <Version>0.17.2</Version>
     <!-- Metadados do .exe (Propriedades › Detalhes). O SignPath confere nome do produto e versão:
          ao mudar a versão, atualize também signpath/artifact-configuration.xml. -->
     <InformationalVersion>$(Version).0</InformationalVersion>

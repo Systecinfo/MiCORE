@@ -1,3 +1,17 @@
+## Novidades da v0.17.2
+
+**Correção · barra de título cobrindo o app**
+- Em PCs com escala de tela acima de 100% ou com monitores de escalas diferentes, a área de arraste da barra de título
+  podia ficar por cima do conteúdo e impedir cliques. O MiCORE agora usa a escala real de cada monitor (Per-Monitor V2).
+- Maximizado, ocupa exatamente a área de trabalho do monitor (respeita a barra de tarefas) em qualquer escala.
+
+**Limpeza mais objetiva**
+- Navegadores: as dezenas de regras de cada navegador viraram 5 itens (cache, histórico, cookies, senhas, outros);
+  só o cache vem marcado.
+- Botão **MARCAR TODOS** em cada grupo (clique de novo para desmarcar).
+
+---
+
 ## Novidades da v0.17.1
 
 **Instalador pequeno · MiCORE-Setup.exe (~150 KB)**

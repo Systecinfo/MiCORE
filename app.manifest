@@ -8,4 +8,14 @@
       </requestedPrivileges>
     </security>
   </trustInfo>
+
+  <!-- Escala por monitor (Per-Monitor V2): o WPF desenha e calcula os cliques na escala real de cada tela.
+       Sem isto, em escalas acima de 100% ou com monitores de escalas diferentes, o Windows esticava a janela
+       como imagem e a área de arraste da barra de título passava a cobrir botões do app. -->
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2, PerMonitor</dpiAwareness>
+    </windowsSettings>
+  </application>
 </assembly>

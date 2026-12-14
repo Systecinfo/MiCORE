@@ -121,9 +121,11 @@ public partial class MainWindow : Window
 
         StateChanged += (_, _) =>
         {
-            // Sem borda nativa, a janela maximizada vaza ~7 px para fora da tela.
+            // Maximizada, a janela ocupa exatamente a área de trabalho do monitor (WM_GETMINMAXINFO em WindowHook):
+            // não precisa de margem e a borda de 1 px some.
             bool max = WindowState == WindowState.Maximized;
-            Root.Margin = max ? new Thickness(7) : new Thickness(0);
+            Root.Margin = new Thickness(0);
+            Root.BorderThickness = max ? new Thickness(0) : new Thickness(1);
             BtnMax.Content = max ? "" : "";
         };
         Closed += (_, _) =>
@@ -1301,8 +1303,43 @@ public partial class MainWindow : Window
         base.OnSourceInitialized(e);
         var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         System.Windows.Interop.HwndSource.FromHwnd(hwnd)?.AddHook(HotkeyHook);
+        System.Windows.Interop.HwndSource.FromHwnd(hwnd)?.AddHook(WindowHook);
         // Ctrl + Shift + O, sem repetição ao segurar
         RegisterHotKey(hwnd, HotkeyId, 0x0002 | 0x0004 | 0x4000, 0x4F);
+    }
+
+    // ---- Janela sem borda nativa: maximizar dentro da área de trabalho do monitor atual ----
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct WinPoint { public int X, Y; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct WinRect { public int Left, Top, Right, Bottom; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct MinMaxInfo { public WinPoint Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct MonitorInfo { public int Size; public WinRect Monitor, Work; public uint Flags; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+    /// <summary>
+    /// WM_GETMINMAXINFO: com WindowStyle=None o Windows maximizava a janela além da tela (a borda invisível ficava de fora,
+    /// com tamanho diferente em cada escala) e podia cobrir a barra de tarefas. Aqui o máximo vira a área de trabalho do
+    /// monitor onde a janela está, em pixels físicos, em qualquer escala. Os limites mínimos continuam com o WPF.
+    /// </summary>
+    private IntPtr WindowHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != 0x0024) return IntPtr.Zero; // WM_GETMINMAXINFO
+        IntPtr monitor = MonitorFromWindow(hwnd, 2 /* MONITOR_DEFAULTTONEAREST */);
+        var mi = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
+        if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref mi)) return IntPtr.Zero;
+        var mmi = System.Runtime.InteropServices.Marshal.PtrToStructure<MinMaxInfo>(lParam);
+        mmi.MaxPosition.X = mi.Work.Left - mi.Monitor.Left;
+        mmi.MaxPosition.Y = mi.Work.Top - mi.Monitor.Top;
+        mmi.MaxSize.X = mi.Work.Right - mi.Work.Left;
+        mmi.MaxSize.Y = mi.Work.Bottom - mi.Work.Top;
+        System.Runtime.InteropServices.Marshal.StructureToPtr(mmi, lParam, false);
+        return IntPtr.Zero; // deixa o WPF completar (MinWidth/MinHeight)
     }
 
     private IntPtr HotkeyHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)

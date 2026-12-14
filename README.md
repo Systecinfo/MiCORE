@@ -1,6 +1,6 @@
 <p align="center"><img src="Assets/logo.svg" width="120" alt="MiCORE"></p>
 
-# MiCORE — v0.17.1
+# MiCORE — v0.17.2
 
 **Download:** [`MiCORE-Setup.exe`](https://github.com/Systecinfo/MiCORE/releases/latest/download/MiCORE-Setup.exe)
 (instalador de ~150 KB: baixa a versão mais recente, confere o SHA256, instala e atualiza sozinho) ·

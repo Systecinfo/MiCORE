@@ -9,7 +9,9 @@
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
 
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0"
+        <!-- A área de arraste (40) é menor que a barra desenhada (44): mesmo com arredondamento de escala
+             (125%, 150%...) ela nunca encosta no conteúdo e não rouba cliques dos botões do app. -->
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0"
                       CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
 
@@ -2333,8 +2335,13 @@
                                     <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
                                         <StackPanel>
                                             <Grid Margin="0,0,0,4">
-                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Label}"/>
-                                                <TextBlock Text="{Binding Total}" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Label}" VerticalAlignment="Center"/>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                    <TextBlock Text="{Binding Total}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                                    <Button Style="{StaticResource OutlineButton}" Content="MARCAR TODOS" Padding="10,3" FontSize="10.5"
+                                                            Tag="{Binding}" Click="CleanGroupAll_Click"
+                                                            ToolTip="Marca todos os itens deste grupo (clique de novo para desmarcar)"/>
+                                                </StackPanel>
                                             </Grid>
                                             <TextBlock Text="{Binding Description}" Foreground="{DynamicResource Faint}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                             <ItemsControl ItemsSource="{Binding Items}">
